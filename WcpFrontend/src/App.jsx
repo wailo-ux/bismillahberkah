@@ -7,11 +7,8 @@ import { useMqttStore } from './store/useMqttStore';
 
 // Import Semua Halaman
 import Login from './pages/Login';
-import Register from './pages/Register';
-import ForgotPassword from './pages/ForgotPassword';
 import Dashboard from './pages/Dashboard';
 import ComingSoon from './pages/ComingSoon';
-import UserManagement from './pages/UserManagement';
 
 function App() {
   const user = useMqttStore((state) => state.user);
@@ -24,8 +21,7 @@ function App() {
         
         {/* Rute Bebas (Tanpa Sidebar/Layout) */}
         <Route path="/login" element={!user ? <Login /> : <Navigate to="/dashboard" />} />
-        <Route path="/register" element={!user ? <Register /> : <Navigate to="/dashboard" />} />
-        <Route path="/forgot-password" element={!user ? <ForgotPassword /> : <Navigate to="/dashboard" />} />
+        
         
         {/* Rute Terkunci (Menggunakan Sidebar & Wajib Login) */}
         <Route element={<AppLayout />}>
@@ -35,7 +31,6 @@ function App() {
           <Route path="/wcp2" element={user ? <ComingSoon /> : <Navigate to="/login" />} />
           <Route path="/wcp3" element={user ? <ComingSoon /> : <Navigate to="/login" />} />
           
-          <Route path="/user-management" element={user ? <UserManagement /> : <Navigate to="/login" />} />
         </Route>
       </Routes>
     </Router>
