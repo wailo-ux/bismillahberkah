@@ -4,11 +4,12 @@ import mqtt from 'mqtt';
 import api from '../api/axiosConfig';
 import { useMqttStore } from '../store/useMqttStore';
 import ReactApexChart from 'react-apexcharts';
+import Swal from 'sweetalert2';
 
 const Dashboard = () => {
   const navigate = useNavigate();
   const { user, mqttOnline, espOnline, setMqttOnline, setEspOnline } = useMqttStore();
-  
+
   const clientRef = useRef(null);
   let espWatchdog = useRef(null);
 
@@ -23,7 +24,7 @@ const Dashboard = () => {
   const [inputRainDuration, setInputRainDuration] = useState(15);
   const [inputDoseOn, setInputDoseOn] = useState(30);
   const [inputDoseOff, setInputDoseOff] = useState(30);
-  
+
   const isParamInitialized = useRef(false);
 
   // --- STATE LOG HUJAN ---
@@ -39,8 +40,8 @@ const Dashboard = () => {
   const [chartCategories, setChartCategories] = useState([]);
 
   const chartOptions = {
-    chart: { 
-      type: 'line', 
+    chart: {
+      type: 'line',
       animations: { enabled: true, easing: 'linear', dynamicAnimation: { speed: 1000 } },
       toolbar: { show: false },
       zoom: { enabled: false }
@@ -68,19 +69,45 @@ const Dashboard = () => {
     }
   };
 
+  const handleDeleteLog = async (id) => {
+    const result = await Swal.fire({
+      title: 'Hapus Riwayat Hujan?',
+      text: "Data yang dihapus tidak bisa dikembalikan!",
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonColor: '#ef4444',
+      cancelButtonColor: '#94a3b8',
+      confirmButtonText: 'Ya, Hapus!',
+      cancelButtonText: 'Batal'
+    });
+
+    if (result.isConfirmed) {
+      try {
+        await api.delete(`/logs/${id}`);
+
+        setRainLogs(prevLogs => prevLogs.filter(log => log.id !== id));
+
+        Swal.fire('Terhapus!', 'Data riwayat hujan berhasil dihapus.', 'success');
+      } catch (error) {
+        console.error("Gagal menghapus log:", error);
+        Swal.fire('Error!', 'Gagal menghubungi server.', 'error');
+      }
+    }
+  };
+
   useEffect(() => {
     setMqttOnline(false);
     setEspOnline(false);
-    
-    const url = `ws://10.184.33.238:9999`; 
-    
+
+    const url = `ws://10.184.33.238:9999`;
+
     const mqttClient = mqtt.connect(url, {
       clientId: 'ReactDash-' + Math.random().toString(16).substring(2, 8),
       clean: true,
-      keepalive: 30, 
-      reconnectPeriod: 1000, 
+      keepalive: 30,
+      reconnectPeriod: 1000,
     });
-    
+
     clientRef.current = mqttClient;
 
     mqttClient.on('connect', () => {
@@ -114,21 +141,21 @@ const Dashboard = () => {
           espWatchdog.current = setTimeout(() => setEspOnline(false), 15000);
 
           const rawPayload = JSON.parse(message.toString());
-          
+
           const payload = {
             ...rawPayload,
             main_tank: rawPayload.main_10 === 1 || rawPayload.main_10 === true,
             pump: rawPayload.p,
             relay_status: rawPayload.p_relay // Tangkap status fisik relay
           };
-          
+
           setSensorData(prev => ({ ...prev, ...payload }));
-          setLocalPump(payload.pump === 1); 
+          setLocalPump(payload.pump === 1);
           setRelayStatus(payload.relay_status === 1); // Update animasi indikator
           setManualMode(payload.mode === 'manual');
 
           const timeNow = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-          
+
           setChartCategories(prev => {
             const newCats = [...prev, timeNow];
             if (newCats.length > 15) newCats.shift();
@@ -160,7 +187,7 @@ const Dashboard = () => {
 
     return () => {
       clearInterval(interval);
-      mqttClient.end(true); 
+      mqttClient.end(true);
       clearTimeout(espWatchdog.current);
     };
   }, []);
@@ -182,10 +209,10 @@ const Dashboard = () => {
 
   const saveParameters = () => {
     if (clientRef.current && mqttOnline) {
-      sendCommand({ 
-        cmd: "set_param", 
-        p_reset: Number(inputRainReset), 
-        p_durasi: Number(inputRainDuration), 
+      sendCommand({
+        cmd: "set_param",
+        p_reset: Number(inputRainReset),
+        p_durasi: Number(inputRainDuration),
         p_dose_on: Number(inputDoseOn),
         p_dose_off: Number(inputDoseOff)
       });
@@ -201,7 +228,7 @@ const Dashboard = () => {
 
   return (
     <div className="w-full flex flex-col gap-6 animate-[fadeIn_0.4s_ease-out]">
-      
+
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 w-full">
         <h1 className="font-bold text-3xl text-gray-800">WCP 4 Site Monitoring</h1>
         <div className="flex items-center gap-2">
@@ -215,7 +242,7 @@ const Dashboard = () => {
           </div>
         </div>
       </div>
-      
+
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 w-full">
         <div className="bg-white p-5 rounded-2xl shadow-sm border border-slate-100 flex items-center gap-4 hover:shadow-md transition-all">
           <div className="p-4 rounded-xl bg-blue-50 text-blue-600"><span className="material-symbols-outlined text-3xl">water_drop</span></div>
@@ -250,30 +277,28 @@ const Dashboard = () => {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 w-full">
-        
+
         <div className="bg-white rounded-2xl shadow-sm border border-slate-100 p-6 flex flex-col h-full">
           <h3 className="font-bold text-lg text-slate-800 mb-4 flex items-center gap-2">
             <span className="material-symbols-outlined text-blue-500">settings_applications</span> Status Aktuator
           </h3>
           <div className="flex-1 flex flex-col justify-center items-center bg-slate-50 rounded-xl border border-slate-100 p-6">
-            <div className={`p-5 mb-4 rounded-full transition-all duration-300 ${
-                !localPump 
-                  ? 'bg-slate-200 text-slate-400' 
-                  : relayStatus 
-                    ? 'bg-green-100 text-green-600 shadow-[0_0_25px_rgba(34,197,94,0.4)]' 
-                    : 'bg-amber-100 text-amber-500 shadow-[0_0_15px_rgba(245,158,11,0.3)] animate-pulse'
-            }`}>
+            <div className={`p-5 mb-4 rounded-full transition-all duration-300 ${!localPump
+                ? 'bg-slate-200 text-slate-400'
+                : relayStatus
+                  ? 'bg-green-100 text-green-600 shadow-[0_0_25px_rgba(34,197,94,0.4)]'
+                  : 'bg-amber-100 text-amber-500 shadow-[0_0_15px_rgba(245,158,11,0.3)] animate-pulse'
+              }`}>
               <span className="material-symbols-outlined text-6xl">water_pump</span>
             </div>
             <div className="text-center">
               <p className="text-sm font-bold text-slate-500 mb-2">Dosing Pump WCP 4</p>
-              <span className={`px-5 py-2 rounded-full text-sm font-bold tracking-wider transition-colors ${
-                  !localPump 
-                    ? 'bg-slate-300 text-slate-600' 
-                    : relayStatus 
-                      ? 'bg-green-500 text-white' 
-                      : 'bg-amber-500 text-white'
-              }`}>
+              <span className={`px-5 py-2 rounded-full text-sm font-bold tracking-wider transition-colors ${!localPump
+                  ? 'bg-slate-300 text-slate-600'
+                  : relayStatus
+                    ? 'bg-green-500 text-white'
+                    : 'bg-amber-500 text-white'
+                }`}>
                 {!localPump ? 'POMPA STANDBY' : relayStatus ? 'SEDANG MENYALA (ON)' : 'JEDA INTERVAL (OFF)'}
               </span>
             </div>
@@ -285,22 +310,21 @@ const Dashboard = () => {
             <h3 className="font-bold text-lg text-slate-800 flex items-center gap-2">
               <span className="material-symbols-outlined text-amber-500">tune</span> Kendali Operasi
             </h3>
-            
+
             <div className="flex bg-slate-100 p-1 rounded-lg border border-slate-200 shadow-inner">
               <button onClick={() => changeMode(false)} className={`px-4 py-1.5 text-xs font-bold rounded-md transition-all ${!manualMode ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}>AUTO</button>
               <button onClick={() => changeMode(true)} className={`px-4 py-1.5 text-xs font-bold rounded-md transition-all ${manualMode ? 'bg-amber-500 text-white shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}>MANUAL</button>
             </div>
           </div>
-          
+
           <div className="flex-1 flex flex-col justify-center gap-3">
-            <button 
-              onClick={controlPump} 
-              disabled={!manualMode || !sensorData.main_tank} 
-              className={`relative overflow-hidden group flex flex-col items-center justify-center gap-2 w-full py-8 rounded-xl shadow-sm transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed ${
-                localPump 
-                  ? 'bg-red-50 hover:bg-red-100 border-2 border-red-500 text-red-600' 
+            <button
+              onClick={controlPump}
+              disabled={!manualMode || !sensorData.main_tank}
+              className={`relative overflow-hidden group flex flex-col items-center justify-center gap-2 w-full py-8 rounded-xl shadow-sm transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed ${localPump
+                  ? 'bg-red-50 hover:bg-red-100 border-2 border-red-500 text-red-600'
                   : 'bg-emerald-50 hover:bg-emerald-100 border-2 border-emerald-500 text-emerald-600'
-              }`}>
+                }`}>
               <span className="material-symbols-outlined text-4xl transition-transform group-hover:scale-110">
                 {localPump ? 'power_settings_new' : 'science'}
               </span>
@@ -308,7 +332,7 @@ const Dashboard = () => {
                 {localPump ? 'MATIKAN POMPA' : 'JALANKAN DOSING'}
               </span>
             </button>
-            
+
             <div className="text-center h-4">
               {!sensorData.main_tank && manualMode ? (
                 <p className="text-xs text-red-500 font-bold flex items-center justify-center gap-1 animate-pulse">
@@ -321,62 +345,62 @@ const Dashboard = () => {
           </div>
         </div>
 
-          <div className="bg-white rounded-2xl shadow-sm border border-slate-100 p-6 flex flex-col h-full">
-            <h3 className="font-bold text-lg text-slate-800 mb-4 flex items-center gap-2">
-              <span className="material-symbols-outlined text-purple-500">display_settings</span> Parameter Sistem
-            </h3>
-            
-            <div className="flex flex-col gap-3 flex-1 justify-between">
-              <div className="flex items-center justify-between bg-slate-50 p-3 rounded-xl border border-slate-100 hover:border-blue-200 transition-colors">
-                <div className="flex flex-col">
-                  <span className="text-sm font-bold text-slate-600">Reset Hujan</span>
-                  <span className="text-[10px] text-slate-400 leading-tight">Jeda sesi kering baru</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <input type="number" value={inputRainReset} onChange={e => setInputRainReset(e.target.value)} className="w-16 text-center font-bold text-slate-700 bg-white border border-slate-300 rounded-lg py-1.5 focus:ring-2 focus:ring-blue-500 outline-none transition-all" />
-                  <span className="text-xs font-bold text-slate-400 w-6">mnt</span>
-                </div>
-              </div>
-              
-              <div className="flex items-center justify-between bg-slate-50 p-3 rounded-xl border border-slate-100 hover:border-blue-200 transition-colors">
-                <div className="flex flex-col">
-                  <span className="text-sm font-bold text-slate-600">Syarat Dosing</span>
-                  <span className="text-[10px] text-slate-400 leading-tight">Durasi hujan untuk start</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <input type="number" value={inputRainDuration} onChange={e => setInputRainDuration(e.target.value)} className="w-16 text-center font-bold text-slate-700 bg-white border border-slate-300 rounded-lg py-1.5 focus:ring-2 focus:ring-blue-500 outline-none transition-all" />
-                  <span className="text-xs font-bold text-slate-400 w-6">mnt</span>
-                </div>
-              </div>
+        <div className="bg-white rounded-2xl shadow-sm border border-slate-100 p-6 flex flex-col h-full">
+          <h3 className="font-bold text-lg text-slate-800 mb-4 flex items-center gap-2">
+            <span className="material-symbols-outlined text-purple-500">display_settings</span> Parameter Sistem
+          </h3>
 
-              <div className="flex items-center justify-between bg-slate-50 p-3 rounded-xl border border-slate-100 hover:border-blue-200 transition-colors">
-                <div className="flex flex-col">
-                  <span className="text-sm font-bold text-slate-600">Dosing ON</span>
-                  <span className="text-[10px] text-slate-400 leading-tight">Lama pompa menyala</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <input type="number" value={inputDoseOn} onChange={e => setInputDoseOn(e.target.value)} className="w-16 text-center font-bold text-slate-700 bg-white border border-slate-300 rounded-lg py-1.5 focus:ring-2 focus:ring-blue-500 outline-none transition-all" />
-                  <span className="text-xs font-bold text-slate-400 w-6">dtk</span>
-                </div>
+          <div className="flex flex-col gap-3 flex-1 justify-between">
+            <div className="flex items-center justify-between bg-slate-50 p-3 rounded-xl border border-slate-100 hover:border-blue-200 transition-colors">
+              <div className="flex flex-col">
+                <span className="text-sm font-bold text-slate-600">Reset Hujan</span>
+                <span className="text-[10px] text-slate-400 leading-tight">Jeda sesi kering baru</span>
               </div>
-
-              <div className="flex items-center justify-between bg-slate-50 p-3 rounded-xl border border-slate-100 hover:border-blue-200 transition-colors">
-                <div className="flex flex-col">
-                  <span className="text-sm font-bold text-slate-600">Dosing OFF</span>
-                  <span className="text-[10px] text-slate-400 leading-tight">Jeda pompa mati</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <input type="number" value={inputDoseOff} onChange={e => setInputDoseOff(e.target.value)} className="w-16 text-center font-bold text-slate-700 bg-white border border-slate-300 rounded-lg py-1.5 focus:ring-2 focus:ring-blue-500 outline-none transition-all" />
-                  <span className="text-xs font-bold text-slate-400 w-6">dtk</span>
-                </div>
+              <div className="flex items-center gap-2">
+                <input type="number" value={inputRainReset} onChange={e => setInputRainReset(e.target.value)} className="w-16 text-center font-bold text-slate-700 bg-white border border-slate-300 rounded-lg py-1.5 focus:ring-2 focus:ring-blue-500 outline-none transition-all" />
+                <span className="text-xs font-bold text-slate-400 w-6">mnt</span>
               </div>
-
-              <button onClick={saveParameters} disabled={!mqttOnline} className="w-full mt-1 bg-slate-800 hover:bg-slate-900 text-white font-bold py-3.5 px-4 rounded-xl shadow-md transition-all disabled:opacity-50 flex justify-center items-center gap-2">
-                <span className="material-symbols-outlined text-[20px]">cloud_upload</span> Terapkan Parameter
-              </button>
             </div>
+
+            <div className="flex items-center justify-between bg-slate-50 p-3 rounded-xl border border-slate-100 hover:border-blue-200 transition-colors">
+              <div className="flex flex-col">
+                <span className="text-sm font-bold text-slate-600">Syarat Dosing</span>
+                <span className="text-[10px] text-slate-400 leading-tight">Durasi hujan untuk start</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <input type="number" value={inputRainDuration} onChange={e => setInputRainDuration(e.target.value)} className="w-16 text-center font-bold text-slate-700 bg-white border border-slate-300 rounded-lg py-1.5 focus:ring-2 focus:ring-blue-500 outline-none transition-all" />
+                <span className="text-xs font-bold text-slate-400 w-6">mnt</span>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between bg-slate-50 p-3 rounded-xl border border-slate-100 hover:border-blue-200 transition-colors">
+              <div className="flex flex-col">
+                <span className="text-sm font-bold text-slate-600">Dosing ON</span>
+                <span className="text-[10px] text-slate-400 leading-tight">Lama pompa menyala</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <input type="number" value={inputDoseOn} onChange={e => setInputDoseOn(e.target.value)} className="w-16 text-center font-bold text-slate-700 bg-white border border-slate-300 rounded-lg py-1.5 focus:ring-2 focus:ring-blue-500 outline-none transition-all" />
+                <span className="text-xs font-bold text-slate-400 w-6">dtk</span>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between bg-slate-50 p-3 rounded-xl border border-slate-100 hover:border-blue-200 transition-colors">
+              <div className="flex flex-col">
+                <span className="text-sm font-bold text-slate-600">Dosing OFF</span>
+                <span className="text-[10px] text-slate-400 leading-tight">Jeda pompa mati</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <input type="number" value={inputDoseOff} onChange={e => setInputDoseOff(e.target.value)} className="w-16 text-center font-bold text-slate-700 bg-white border border-slate-300 rounded-lg py-1.5 focus:ring-2 focus:ring-blue-500 outline-none transition-all" />
+                <span className="text-xs font-bold text-slate-400 w-6">dtk</span>
+              </div>
+            </div>
+
+            <button onClick={saveParameters} disabled={!mqttOnline} className="w-full mt-1 bg-slate-800 hover:bg-slate-900 text-white font-bold py-3.5 px-4 rounded-xl shadow-md transition-all disabled:opacity-50 flex justify-center items-center gap-2">
+              <span className="material-symbols-outlined text-[20px]">cloud_upload</span> Terapkan Parameter
+            </button>
           </div>
-        
+        </div>
+
       </div>
 
       <div className="bg-white rounded-2xl shadow-sm border border-slate-100 p-6 w-full mt-2">
@@ -412,7 +436,16 @@ const Dashboard = () => {
                     <td className="p-4 text-slate-600">{log.waktuMulai || '-'}</td>
                     <td className="p-4 text-slate-600">{log.waktuSelesai || '-'}</td>
                     <td className="p-4 text-center font-bold text-slate-800">{log.durasiMenit} Menit</td>
-                    <td className="p-4 text-right"><span className="bg-blue-100 text-blue-700 px-3 py-1 rounded-full text-xs font-bold">{log.totalHujan} mm</span></td>
+                    <td className="p-4 text-right flex items-center justify-end gap-3">
+                      <span className="bg-blue-100 text-blue-700 px-3 py-1 rounded-full text-xs font-bold">{log.totalHujan} mm</span>
+                      <button
+                        onClick={() => handleDeleteLog(log.id)}
+                        className="text-slate-400 hover:text-red-500 transition-colors p-1 rounded-md hover:bg-red-50"
+                        title="Hapus Data"
+                      >
+                        <span className="material-symbols-outlined text-[18px]">delete</span>
+                      </button>
+                    </td>
                   </tr>
                 ))
               )}
@@ -420,7 +453,7 @@ const Dashboard = () => {
           </table>
         </div>
       </div>
-      
+
     </div>
   );
 };

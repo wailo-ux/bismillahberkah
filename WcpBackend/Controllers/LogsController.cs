@@ -24,8 +24,25 @@ namespace WcpBackend.Controllers
                                      .OrderByDescending(l => l.Id)
                                      .Take(50)
                                      .ToListAsync();
-            
+
             return Ok(logs);
         }
+
+        
+        [HttpDelete("{id}")]
+        public async Task<IActionResult> DeleteLog(int id)
+        {
+            var log = await _context.RainLogs.FindAsync(id);
+            if (log == null)
+            {
+                return NotFound(); 
+            }
+
+            _context.RainLogs.Remove(log);
+            await _context.SaveChangesAsync();
+
+            return Ok(new { message = "Data berhasil dihapus" });
+        }
+
     }
 }

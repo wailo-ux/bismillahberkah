@@ -83,10 +83,11 @@ namespace WcpBackend.Services
                                 // Pencocokan 100% dengan skema SQL Server
                                 var newLog = new RainLog
                                 {
-                                    WaktuMulai = now.AddMinutes(-durasiMenit).ToString("dd/MM/yyyy HH:mm:ss"),
-                                    WaktuSelesai = now.ToString("dd/MM/yyyy HH:mm:ss"),
-                                    DurasiMenit = durasiMenit,
-                                    TotalHujan = Math.Round(totalHujan, 2)
+                                // Gunakan format yyyy-MM-dd (Standar baku SQL)
+                                WaktuMulai = now.AddMinutes(-durasiMenit).ToString("yyyy-MM-dd HH:mm:ss"),
+                                WaktuSelesai = now.ToString("yyyy-MM-dd HH:mm:ss"),
+                                DurasiMenit = durasiMenit,
+                                TotalHujan = Math.Round(totalHujan, 2)
                                 };
 
                                 try 
